@@ -1,5 +1,5 @@
-import type { AnswerValue, Field } from '../survey/spec';
-import { toggleMulti } from '../survey/logic';
+import type { Answers, AnswerValue, Field } from '../survey/spec';
+import { resolveField, toggleMulti } from '../survey/logic';
 
 interface Props {
   field: Field;
@@ -8,9 +8,13 @@ interface Props {
   /** Main question: labelled by the screen heading instead of its own legend. */
   headingId?: string;
   error?: string;
+  /** All answers, so a field can follow another answer (contact details follow the contact method). */
+  answers?: Answers;
 }
 
-export default function FieldInput({ field, value, onChange, headingId, error }: Props) {
+export default function FieldInput({ field, value, onChange, headingId, error, answers = {} }: Props) {
+  const variant = field.variants ? resolveField(field, answers) : null;
+  const labelText = variant ? variant.label : field.label;
   const isMain = Boolean(headingId);
   const labelId = headingId ?? `${field.id}-label`;
   const errorId = `${field.id}-error`;
@@ -18,7 +22,7 @@ export default function FieldInput({ field, value, onChange, headingId, error }:
 
   const label = isMain ? null : (
     <p className="sub-label" id={labelId}>
-      {field.label} {optionalTag}
+      {labelText} {optionalTag}
     </p>
   );
 
@@ -67,6 +71,25 @@ export default function FieldInput({ field, value, onChange, headingId, error }:
         ))}
       </div>
     );
+  } else if (field.type === 'select') {
+    control = (
+      <select
+        id={field.id}
+        value={typeof value === 'string' ? value : ''}
+        aria-labelledby={labelId}
+        aria-describedby={error ? errorId : undefined}
+        aria-invalid={Boolean(error)}
+        onChange={(e) => onChange(e.target.value === '' ? undefined : e.target.value)}
+        data-testid={field.id}
+      >
+        <option value="">Select an option</option>
+        {field.options!.map((opt) => (
+          <option key={opt} value={opt}>
+            {opt}
+          </option>
+        ))}
+      </select>
+    );
   } else if (field.type === 'longText') {
     control = (
       <textarea
@@ -85,13 +108,18 @@ export default function FieldInput({ field, value, onChange, headingId, error }:
     control = (
       <input
         id={field.id}
-        type="text"
+        type={variant?.inputType ?? 'text'}
+        inputMode={variant?.inputMode}
         maxLength={200}
         autoComplete="off"
         value={typeof value === 'string' ? value : ''}
         aria-labelledby={labelId}
         onChange={(e) => onChange(e.target.value)}
-        placeholder={field.placeholder}
+        placeholder={variant?.placeholder ?? field.placeholder}
+        aria-describedby={error ? errorId : undefined}
+        aria-invalid={Boolean(error)}
+        autoCapitalize="off"
+        spellCheck={false}
         data-testid={field.id}
       />
     );

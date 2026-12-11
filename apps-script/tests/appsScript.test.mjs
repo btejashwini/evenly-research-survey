@@ -102,7 +102,8 @@ describe('setup()', () => {
     for (const f of ALL_FIELDS) {
       expect(text).toContain(f.id);
       expect(text).toContain(f.label);
-      for (const o of f.options ?? []) expect(text).toContain(o);
+      // the contact-method dropdown is stored as plain text, so its options are not part of the schema
+      if (f.type !== 'select') for (const o of f.options ?? []) expect(text).toContain(o);
     }
   });
 
@@ -584,9 +585,11 @@ describe('generated schema stays in sync with the survey', () => {
     expect(fields.map((f) => f.id)).toEqual(ALL_FIELDS.map((f) => f.id));
     for (const spec of ALL_FIELDS) {
       const f = fields.find((x) => x.id === spec.id);
-      expect(f.type).toBe(spec.type);
+      // a dropdown ('select') is deliberately exported as ordinary short text without options, so
+      // the deployed backend schema does not depend on the dropdown's choices
+      expect(f.type).toBe(spec.type === 'select' ? 'shortText' : spec.type);
       expect(f.required).toBe(Boolean(spec.required));
-      expect(f.options).toEqual(spec.options ?? null);
+      expect(f.options).toEqual(spec.type === 'select' ? null : (spec.options ?? null));
     }
   });
 

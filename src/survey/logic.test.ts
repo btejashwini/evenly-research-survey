@@ -10,7 +10,7 @@ import {
   sectionPosition,
   type Answers,
 } from './spec';
-import { missingRequired, prune, setAnswer, toggleMulti, visibleFields } from './logic';
+import { formatProblem, missingRequired, prune, resolveField, screenProblems, setAnswer, toggleMulti, visibleFields } from './logic';
 import { buildPayload } from './payload';
 import { cleanName, firstName, greeting, isValidName } from './respondent';
 
@@ -179,12 +179,112 @@ describe('conditional follow-ups', () => {
 
   it('interview details appear only when the respondent says Yes', () => {
     expect(ids('interview', { interview_open: 'No' })).toEqual(['interview_open']);
-    expect(ids('interview', { interview_open: 'Yes' })).toEqual([
+    expect(ids('interview', {})).toEqual(['interview_open']);
+    // Yes shows the contact method; the details box appears once a method is chosen.
+    expect(ids('interview', { interview_open: 'Yes' })).toEqual(['interview_open', 'interview_contact_method']);
+    expect(ids('interview', { interview_open: 'Yes', interview_contact_method: 'Email' })).toEqual([
       'interview_open',
-      'interview_name',
       'interview_contact_method',
       'interview_contact_details',
     ]);
+  });
+
+  it('never asks for a second name: interview_name is retired and always hidden', () => {
+    for (const a of [{}, { interview_open: 'Yes' }, { interview_open: 'Yes', interview_contact_method: 'Other' }] as Answers[]) {
+      expect(ids('interview', a)).not.toContain('interview_name');
+    }
+    // the key stays in the response format (always empty) so the deployed backend schema is unchanged
+    expect(ALL_FIELDS.map((f) => f.id)).toContain('interview_name');
+  });
+});
+
+describe('optional follow-up: contact method and contact details', () => {
+  const METHODS = ['WhatsApp', 'Phone call', 'Email', 'Instagram DM', 'Other'];
+  const method = ALL_FIELDS.find((f) => f.id === 'interview_contact_method')!;
+  const details = ALL_FIELDS.find((f) => f.id === 'interview_contact_details')!;
+
+  it('contact method is a dropdown with exactly the five options, in order', () => {
+    expect(method.type).toBe('select');
+    expect(method.options).toEqual(METHODS);
+  });
+
+  it.each([
+    ['WhatsApp', 'WhatsApp number', 'tel', 'phone'],
+    ['Phone call', 'Phone number', 'tel', 'phone'],
+    ['Email', 'Email address', 'email', 'email'],
+    ['Instagram DM', 'Instagram username', 'text', 'handle'],
+    ['Other', 'Contact details', 'text', 'other'],
+  ])('%s -> label "%s", %s input', (m, label, inputType, kind) => {
+    const a = { interview_open: 'Yes', interview_contact_method: m } as Answers;
+    const v = resolveField(details, a);
+    expect(v.label).toBe(label);
+    expect(v.inputType).toBe(inputType);
+    expect(v.kind).toBe(kind);
+    expect(v.placeholder.length).toBeGreaterThan(0);
+  });
+
+  it('contact method and details are optional: nothing blocks Continue', () => {
+    expect(method.required).toBeFalsy();
+    expect(details.required).toBeFalsy();
+    for (const a of [{ interview_open: 'No' }, { interview_open: 'Yes' }, { interview_open: 'Yes', interview_contact_method: 'Email' }] as Answers[]) {
+      expect(screenProblems(screen('interview'), a)).toEqual({});
+    }
+  });
+
+  it('No hides and removes every contact field', () => {
+    let a: Answers = {};
+    a = setAnswer(a, 'interview_open', 'Yes');
+    a = setAnswer(a, 'interview_contact_method', 'WhatsApp');
+    a = setAnswer(a, 'interview_contact_details', '+91 98765 43210');
+    a = setAnswer(a, 'interview_open', 'No');
+    expect(a).toEqual({ interview_open: 'No' });
+    expect(ids('interview', a)).toEqual(['interview_open']);
+  });
+
+  it('clearing the method hides the details and drops what was typed', () => {
+    let a: Answers = { interview_open: 'Yes', interview_contact_method: 'Email', interview_contact_details: 'a@b.co' };
+    a = setAnswer(a, 'interview_contact_method', undefined);
+    expect(a).toEqual({ interview_open: 'Yes' });
+  });
+
+  it('switching between kinds clears the stale value; WhatsApp <-> Phone call keeps the number', () => {
+    let a: Answers = { interview_open: 'Yes', interview_contact_method: 'WhatsApp', interview_contact_details: '+91 98765 43210' };
+    a = setAnswer(a, 'interview_contact_method', 'Phone call');
+    expect(a.interview_contact_details).toBe('+91 98765 43210');
+    a = setAnswer(a, 'interview_contact_method', 'Email');
+    expect(a.interview_contact_details).toBeUndefined();
+    a = setAnswer(a, 'interview_contact_details', 'teju@example.com');
+    a = setAnswer(a, 'interview_contact_method', 'Instagram DM');
+    expect(a.interview_contact_details).toBeUndefined();
+  });
+
+  it('format checks only apply to typed values; blank is always fine', () => {
+    const base = { interview_open: 'Yes' };
+    const check = (m: string, v: string | undefined) =>
+      formatProblem(details, { ...base, interview_contact_method: m, ...(v === undefined ? {} : { interview_contact_details: v }) } as Answers);
+    for (const m of METHODS) {
+      expect(check(m, undefined)).toBeNull();
+      expect(check(m, '')).toBeNull();
+      expect(check(m, '   ')).toBeNull();
+    }
+    expect(check('Email', 'teju@example.com')).toBeNull();
+    expect(check('Email', ' teju@example.com ')).toBeNull();
+    expect(check('Email', 'teju@')).toMatch(/valid email/);
+    expect(check('Email', 'not an email')).toMatch(/valid email/);
+    for (const m of ['WhatsApp', 'Phone call']) {
+      expect(check(m, '+91 98765 43210')).toBeNull();
+      expect(check(m, '(022) 2345-6789')).toBeNull();
+      expect(check(m, '9876543210')).toBeNull();
+      expect(check(m, '12345')).toMatch(/valid phone/);
+      expect(check(m, 'call me')).toMatch(/valid phone/);
+    }
+    expect(check('Instagram DM', '@teju.b')).toBeNull();
+    expect(check('Other', 'Telegram: @teju, evenings')).toBeNull();
+  });
+
+  it('a badly formed value blocks Continue with a message on the details field only', () => {
+    const a = { interview_open: 'Yes', interview_contact_method: 'Email', interview_contact_details: 'nope' } as Answers;
+    expect(Object.keys(screenProblems(screen('interview'), a))).toEqual(['interview_contact_details']);
   });
 });
 
@@ -217,7 +317,8 @@ describe('answer changes remove irrelevant follow-up answers', () => {
   it('clears interview details when switching Yes → No, and keeps unrelated answers', () => {
     let a: Answers = { q1_frequency: 'About once a week' };
     a = setAnswer(a, 'interview_open', 'Yes');
-    a = setAnswer(a, 'interview_name', 'Test Person');
+    a = setAnswer(a, 'interview_contact_method', 'Email');
+    a = setAnswer(a, 'interview_contact_details', 'test@example.com');
     a = setAnswer(a, 'interview_open', 'No');
     expect(a).toEqual({ q1_frequency: 'About once a week', interview_open: 'No' });
   });
@@ -301,11 +402,23 @@ describe('response payload', () => {
     expect(buildPayload({}, { ...meta, mode: 'live' }).mode).toBe('live');
   });
 
-  it('stores the trimmed name in Respondent_Name, separate from interview details', () => {
-    const p = buildPayload({ interview_open: 'Yes', interview_name: 'Someone Else' }, meta);
+  it('stores the trimmed name only in Respondent_Name; the retired interview_name stays empty', () => {
+    const p = buildPayload(
+      { interview_open: 'Yes', interview_contact_method: 'Email', interview_contact_details: ' teju@example.com ', interview_name: 'Someone Else' },
+      meta,
+    );
     expect(p.Respondent_Name).toBe('Teju Sharma');
-    expect(p.answers.interview_name).toBe('Someone Else');
+    expect(p.answers.interview_name).toBeNull();
+    expect(p.answers.interview_contact_method).toBe('Email');
+    expect(p.answers.interview_contact_details).toBe('teju@example.com');
     expect(Object.keys(p.answers)).not.toContain('Respondent_Name');
+  });
+
+  it('with No (or no answer) every contact field is null', () => {
+    for (const a of [{ interview_open: 'No', interview_contact_method: 'Email', interview_contact_details: 'x@y.co' }, {}] as Answers[]) {
+      const p = buildPayload(a, meta);
+      expect([p.answers.interview_name, p.answers.interview_contact_method, p.answers.interview_contact_details]).toEqual([null, null, null]);
+    }
   });
 
   it('never includes answers for hidden fields, even if stale values exist', () => {

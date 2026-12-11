@@ -3,7 +3,7 @@
 
 export type AnswerValue = string | string[];
 export type Answers = Record<string, AnswerValue>;
-export type FieldType = 'single' | 'multi' | 'longText' | 'shortText';
+export type FieldType = 'single' | 'multi' | 'longText' | 'shortText' | 'select';
 
 export interface Field {
   /** Stable key used in the response payload (and later, sheet columns). */
@@ -17,6 +17,27 @@ export interface Field {
   placeholder?: string;
   /** Multi-choice only: choosing this option clears all others (and vice versa). */
   exclusiveOption?: string;
+  /**
+   * Short-text field whose label, placeholder, keyboard and format check follow another answer
+   * (used for the interview contact details, which depend on the chosen contact method).
+   */
+  variants?: FieldVariants;
+}
+
+export type ContactKind = 'phone' | 'email' | 'handle' | 'other';
+
+export interface FieldVariant {
+  label: string;
+  placeholder: string;
+  inputType: 'text' | 'email' | 'tel';
+  inputMode?: 'text' | 'email' | 'tel';
+  /** Light format check applied only when something has been typed. */
+  kind: ContactKind;
+}
+
+export interface FieldVariants {
+  dependsOn: string;
+  byValue: Record<string, FieldVariant>;
 }
 
 export interface Screen {
@@ -41,6 +62,18 @@ const includes =
     Array.isArray(a[id]) && (a[id] as string[]).includes(value);
 
 const OTHER_TEXT = 'Please tell us more (optional)';
+
+// ---- Optional follow-up: contact method and matching contact details -------
+
+const CONTACT_METHODS = ['WhatsApp', 'Phone call', 'Email', 'Instagram DM', 'Other'];
+
+const CONTACT_VARIANTS: Record<string, FieldVariant> = {
+  WhatsApp: { label: 'WhatsApp number', placeholder: 'e.g. +91 98765 43210', inputType: 'tel', inputMode: 'tel', kind: 'phone' },
+  'Phone call': { label: 'Phone number', placeholder: 'e.g. +91 98765 43210', inputType: 'tel', inputMode: 'tel', kind: 'phone' },
+  Email: { label: 'Email address', placeholder: 'name@example.com', inputType: 'email', inputMode: 'email', kind: 'email' },
+  'Instagram DM': { label: 'Instagram username', placeholder: '@yourusername', inputType: 'text', kind: 'handle' },
+  Other: { label: 'Contact details', placeholder: 'How should we reach you?', inputType: 'text', kind: 'other' },
+};
 
 // ---- Intro / consent / thank-you copy -----------------------------------
 
@@ -491,22 +524,28 @@ export const SCREENS: Screen[] = [
         options: ['Yes', 'No'],
       },
       {
+        // Retired: the respondent's name is already collected on the welcome screen
+        // (Respondent_Name). The key stays in the response format, always empty and never shown,
+        // so the existing Google Sheet columns and the deployed Apps Script keep working unchanged.
         id: 'interview_name',
         type: 'shortText',
         label: 'Name',
-        showIf: eq('interview_open', 'Yes'),
+        showIf: () => false,
       },
       {
         id: 'interview_contact_method',
-        type: 'shortText',
+        type: 'select',
         label: 'Preferred contact method',
+        options: CONTACT_METHODS,
         showIf: eq('interview_open', 'Yes'),
       },
       {
         id: 'interview_contact_details',
         type: 'shortText',
         label: 'Contact details',
-        showIf: eq('interview_open', 'Yes'),
+        // Shown once a method is chosen, because its label and keyboard depend on it.
+        showIf: (a) => eq('interview_open', 'Yes')(a) && eq('interview_contact_method', ...CONTACT_METHODS)(a),
+        variants: { dependsOn: 'interview_contact_method', byValue: CONTACT_VARIANTS },
       },
     ],
   },

@@ -36,10 +36,12 @@ const META_DOC: Array<[string, string, string]> = [
 export function buildSchema() {
   const fields = ALL_FIELDS.map((f) => ({
     id: f.id,
-    type: f.type,
+    // The contact-method dropdown is stored as ordinary short text, so the generated schema (and
+    // the deployed Apps Script) are unchanged by it.
+    type: f.type === 'select' ? 'shortText' : f.type,
     required: Boolean(f.required),
-    maxLength: f.type === 'shortText' ? MAX_SHORT_TEXT : f.type === 'longText' ? MAX_LONG_TEXT : null,
-    options: f.options ?? null,
+    maxLength: f.type === 'shortText' || f.type === 'select' ? MAX_SHORT_TEXT : f.type === 'longText' ? MAX_LONG_TEXT : null,
+    options: f.type === 'select' ? null : (f.options ?? null),
   }));
 
   const responseAnswerIds = ALL_FIELDS.filter((f) => !isContactField(f)).map((f) => f.id);
@@ -60,11 +62,11 @@ export function buildSchema() {
         pos ? `${pos.index} of ${pos.count}` : 'optional follow-up',
         screen.fields[0].label,
         f.label,
-        f.type,
+        f.type === 'select' ? 'shortText' : f.type,
         f.required ? 'yes' : 'no',
         i === 0 ? 'always' : f.showIf ? 'conditional follow-up' : 'always (same screen)',
-        (f.options ?? []).join(' | '),
-        f.type === 'shortText' ? String(MAX_SHORT_TEXT) : f.type === 'longText' ? String(MAX_LONG_TEXT) : '',
+        f.type === 'select' ? '' : (f.options ?? []).join(' | '),
+        f.type === 'shortText' || f.type === 'select' ? String(MAX_SHORT_TEXT) : f.type === 'longText' ? String(MAX_LONG_TEXT) : '',
       ]);
     });
   }

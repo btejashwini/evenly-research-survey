@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { SCREENS, transitionAfter, type Answers, type AnswerValue } from './survey/spec';
-import { missingRequired, setAnswer } from './survey/logic';
+import { screenProblems, setAnswer } from './survey/logic';
 import { isValidName } from './survey/respondent';
 import { config } from './config';
 import { buildPayload, newResponseId, type ResponsePayload } from './survey/payload';
@@ -101,7 +101,7 @@ function Survey() {
   );
 
   const screen = SCREENS[index];
-  const missing = stage === 'survey' && showErrors ? missingRequired(screen, answers).map((f) => f.id) : [];
+  const problems = stage === 'survey' && showErrors ? screenProblems(screen, answers) : {};
 
   function resetAll() {
     clearDraft();
@@ -137,7 +137,7 @@ function Survey() {
   }
 
   function onContinue() {
-    if (missingRequired(screen, answers).length > 0) {
+    if (Object.keys(screenProblems(screen, answers)).length > 0) {
       setShowErrors(true);
       return;
     }
@@ -272,7 +272,7 @@ function Survey() {
             position={index}
             total={SCREENS.length}
             answers={answers}
-            missingIds={missing}
+            problems={problems}
             onChange={onChange}
             onBack={onBack}
             onContinue={onContinue}

@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import type { Answers, Screen } from '../survey/spec';
 import { SCREENS, sectionPosition } from '../survey/spec';
-import { visibleFields } from '../survey/logic';
+import { resolveField, visibleFields } from '../survey/logic';
 import type { ResponsePayload } from '../survey/payload';
 import type { SubmitState } from '../survey/useSubmission';
 import { config } from '../config';
@@ -76,7 +76,7 @@ export default function Review({ answers, preview, respondentName, onEditName, o
               const text = display(answers[f.id]);
               return (
                 <div key={f.id} className="review-qa">
-                  <p className="review-q">{f.label}</p>
+                  <p className="review-q">{f.variants ? resolveField(f, answers).label : f.label}</p>
                   <p className={text ? 'review-a' : 'review-a skipped'}>{text || 'Skipped'}</p>
                 </div>
               );

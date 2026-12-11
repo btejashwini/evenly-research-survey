@@ -9,7 +9,8 @@ interface Props {
   position: number; // 0-based index of this screen
   total: number;
   answers: Answers;
-  missingIds: string[];
+  /** Messages for fields that block Continue, keyed by field id. */
+  problems: Record<string, string>;
   onChange: (id: string, value: AnswerValue | undefined) => void;
   onBack: () => void;
   onContinue: () => void;
@@ -21,7 +22,7 @@ export default function QuestionScreen({
   position,
   total,
   answers,
-  missingIds,
+  problems,
   onChange,
   onBack,
   onContinue,
@@ -37,12 +38,13 @@ export default function QuestionScreen({
     headingRef.current?.focus({ preventScroll: true });
   }, [screen.id]);
 
-  const firstMissing = missingIds[0];
+  const problemIds = Object.keys(problems);
+  const firstMissing = problemIds[0];
   useEffect(() => {
     if (firstMissing) {
       document.getElementById(`${firstMissing}-error`)?.scrollIntoView({ block: 'center' });
     }
-  }, [firstMissing, missingIds.length]);
+  }, [firstMissing, problemIds.length]);
 
   const percent = Math.round(((position + 1) / total) * 100);
   // Question numbers restart at 1 in each section.
@@ -52,8 +54,7 @@ export default function QuestionScreen({
     ? `Section ${screen.sectionNumber} of ${SECTIONS.length} · ${screen.sectionTitle}`
     : screen.sectionTitle;
 
-  const errorFor = (id: string) =>
-    missingIds.includes(id) ? 'Please choose an answer to continue.' : undefined;
+  const errorFor = (id: string) => problems[id];
 
   return (
     <main className="card" data-testid={`screen-${screen.id}`}>
@@ -85,6 +86,7 @@ export default function QuestionScreen({
         field={main}
         value={answers[main.id]}
         headingId={headingId}
+        answers={answers}
         error={errorFor(main.id)}
         onChange={(v) => onChange(main.id, v)}
       />
@@ -94,6 +96,7 @@ export default function QuestionScreen({
           key={f.id}
           field={f}
           value={answers[f.id]}
+          answers={answers}
           error={errorFor(f.id)}
           onChange={(v) => onChange(f.id, v)}
         />

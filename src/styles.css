@@ -342,7 +342,10 @@ p {
 }
 
 textarea,
-input[type='text'] {
+input[type='text'],
+input[type='email'],
+input[type='tel'],
+select {
   display: block;
   width: 100%;
   max-width: 100%;
@@ -365,7 +368,10 @@ textarea {
 }
 
 textarea:focus,
-input[type='text']:focus {
+input[type='text']:focus,
+input[type='email']:focus,
+input[type='tel']:focus,
+select:focus {
   outline: 3px solid var(--focus);
   outline-offset: 1px;
   border-color: var(--focus);
@@ -706,6 +712,9 @@ code {
   }
   textarea,
   input[type='text'],
+  input[type='email'],
+  input[type='tel'],
+  select,
   .error {
     scroll-margin-top: 16px;
     scroll-margin-bottom: 16px;

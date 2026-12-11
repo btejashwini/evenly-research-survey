@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { THANKS } from '../survey/spec';
 import type { ResponsePayload } from '../survey/payload';
 import StoredResponses from './StoredResponses';
+import { config } from '../config';
 
 interface Props {
-  submitted: ResponsePayload;
+  submitted: ResponsePayload | null;
   onNewResponse: () => void;
 }
 
@@ -28,10 +29,15 @@ export default function Thanks({ submitted, onNewResponse }: Props) {
         ))}
       </main>
 
+      {config.isTest && submitted && (
+      <>
       <section className="test-tools" aria-label="Submitted response (test mode)">
         <h2>Test mode</h2>
         <p>
-          Your test response was saved in this browser only (ID: <code>{submitted.response_id}</code>).
+          {config.transport === 'sheets'
+            ? 'Your test response was recorded in the TEST tabs'
+            : 'Your test response was saved in this browser only'}{' '}
+          (ID: <code>{submitted.response_id}</code>).
         </p>
         <div className="row">
           <button type="button" className="btn btn-small" onClick={() => setShowPayload((s) => !s)}>
@@ -44,6 +50,8 @@ export default function Thanks({ submitted, onNewResponse }: Props) {
         {showPayload && <pre data-testid="submitted-payload">{JSON.stringify(submitted, null, 2)}</pre>}
       </section>
       <StoredResponses />
+      </>
+      )}
     </>
   );
 }

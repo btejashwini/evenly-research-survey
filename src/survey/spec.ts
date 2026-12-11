@@ -54,7 +54,7 @@ export const INTRO = {
   supportingNote: 'Take your time. You can go back to previous questions and change your answers.',
   button: 'Start survey',
   privacy:
-    'Your responses will be used for product research for an academic capstone project. Please do not share bank credentials, UPI PINs or other sensitive financial information. Your responses will be analyzed for research purposes. Providing contact details for a follow-up interview is entirely optional.',
+    'Your responses will be used for product research for an academic capstone project. Please do not share bank credentials, UPI PINs or other sensitive financial information. Your research responses and, if you choose to provide them, your name and interview contact details are stored in Google Sheets and analyzed for research purposes. Your name and contact details are kept separately from your answers, linked only by a response ID. Providing contact details for a follow-up interview is entirely optional.',
 };
 
 /** The three sections shown on the welcome screen and in the progress header. */

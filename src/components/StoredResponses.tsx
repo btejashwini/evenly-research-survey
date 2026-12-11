@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { config } from '../config';
 import { clearResponses, loadResponses } from '../survey/storage';
 
 /** Test-mode tools: inspect, download or clear responses stored in this browser. */
@@ -26,7 +27,9 @@ export default function StoredResponses() {
     <section className="test-tools" aria-label="Test mode tools">
       <h2>Test mode tools</h2>
       <p>
-        Responses are stored only in this browser (localStorage) and are not sent anywhere.{' '}
+        {config.transport === 'sheets'
+          ? 'This list is a local copy kept in this browser for testing; the real record is in the TEST tabs.'
+          : 'Responses are stored only in this browser (localStorage) and are not sent anywhere.'}{' '}
         <strong data-testid="stored-count">{responses.length}</strong> stored.
       </p>
       <div className="row">

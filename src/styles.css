@@ -734,3 +734,17 @@ code {
     }
   }
 }
+
+/* ---- submission status (Review screen) ---- */
+.status-area:empty { display: none; }
+.status {
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #fff6e8;
+  color: #6b4a12;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.status.sending { background: #eef6f1; color: #24543a; }
+.link-button:disabled { opacity: 0.45; cursor: not-allowed; text-decoration: none; }

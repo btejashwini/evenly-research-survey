@@ -73,6 +73,7 @@ export default function FieldInput({ field, value, onChange, headingId, error }:
         id={field.id}
         rows={4}
         maxLength={2000}
+        autoComplete="off"
         value={typeof value === 'string' ? value : ''}
         aria-labelledby={labelId}
         onChange={(e) => onChange(e.target.value)}
@@ -86,6 +87,7 @@ export default function FieldInput({ field, value, onChange, headingId, error }:
         id={field.id}
         type="text"
         maxLength={200}
+        autoComplete="off"
         value={typeof value === 'string' ? value : ''}
         aria-labelledby={labelId}
         onChange={(e) => onChange(e.target.value)}

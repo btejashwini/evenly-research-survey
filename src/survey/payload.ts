@@ -5,13 +5,15 @@ import { cleanName } from './respondent';
 export const SURVEY_ID = 'evenly-research-survey';
 export const SCHEMA_VERSION = '1.0';
 
+export type SurveyModeValue = 'test' | 'live';
+
 export type PayloadValue = string | string[] | null;
 
 export interface ResponsePayload {
   schema_version: string;
   survey_id: string;
-  /** Always "test" until a real destination is connected. */
-  mode: 'test';
+  /** "test" submissions are written to the TEST tabs, "live" ones to the live tabs. */
+  mode: SurveyModeValue;
   response_id: string;
   /** Respondent's name from the welcome screen (trimmed, required). */
   Respondent_Name: string;
@@ -35,7 +37,13 @@ export function newResponseId(): string {
 
 export function buildPayload(
   answers: Answers,
-  meta: { responseId: string; respondentName: string; startedAt: string; submittedAt: string | null },
+  meta: {
+    mode: SurveyModeValue;
+    responseId: string;
+    respondentName: string;
+    startedAt: string;
+    submittedAt: string | null;
+  },
 ): ResponsePayload {
   const out: Record<string, PayloadValue> = {};
   for (const field of ALL_FIELDS) {
@@ -51,7 +59,7 @@ export function buildPayload(
   return {
     schema_version: SCHEMA_VERSION,
     survey_id: SURVEY_ID,
-    mode: 'test',
+    mode: meta.mode,
     response_id: meta.responseId,
     Respondent_Name: cleanName(meta.respondentName),
     started_at: meta.startedAt,

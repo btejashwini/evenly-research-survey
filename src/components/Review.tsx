@@ -3,6 +3,8 @@ import type { Answers, Screen } from '../survey/spec';
 import { SCREENS, sectionPosition } from '../survey/spec';
 import { visibleFields } from '../survey/logic';
 import type { ResponsePayload } from '../survey/payload';
+import type { SubmitState } from '../survey/useSubmission';
+import { config } from '../config';
 
 interface Props {
   answers: Answers;
@@ -12,7 +14,9 @@ interface Props {
   onEdit: (screenIndex: number) => void;
   onBack: () => void;
   onSubmit: () => void;
-  saveFailed: boolean;
+  status: SubmitState;
+  locked: boolean;
+  onRetry: () => void;
 }
 
 const reviewLabel = (screen: Screen): string => {
@@ -25,7 +29,7 @@ const display = (v: string | string[] | undefined): string => {
   return Array.isArray(v) ? v.join(', ') : v.trim();
 };
 
-export default function Review({ answers, preview, respondentName, onEditName, onEdit, onBack, onSubmit, saveFailed }: Props) {
+export default function Review({ answers, preview, respondentName, onEditName, onEdit, onBack, onSubmit, status, locked, onRetry }: Props) {
   useEffect(() => {
     window.scrollTo(0, 0);
     document.getElementById('review-heading')?.focus({ preventScroll: true });
@@ -54,7 +58,7 @@ export default function Review({ answers, preview, respondentName, onEditName, o
         <section className="review-item">
           <div className="review-head">
             <h2>Your name</h2>
-            <button type="button" className="link-button" onClick={onEditName} data-testid="edit-name">
+            <button type="button" className="link-button" onClick={onEditName} disabled={locked} data-testid="edit-name">
               Edit
             </button>
           </div>
@@ -64,7 +68,7 @@ export default function Review({ answers, preview, respondentName, onEditName, o
           <section key={screen.id} className="review-item">
             <div className="review-head">
               <h2>{reviewLabel(screen)}</h2>
-              <button type="button" className="link-button" onClick={() => onEdit(idx)} data-testid={`edit-${screen.id}`}>
+              <button type="button" className="link-button" onClick={() => onEdit(idx)} disabled={locked} data-testid={`edit-${screen.id}`}>
                 Edit
               </button>
             </div>
@@ -82,33 +86,66 @@ export default function Review({ answers, preview, respondentName, onEditName, o
       </div>
 
       <p className="note">
-        If you chose to share contact details, they are saved with your response. They will only be used
-        for research follow-up.
+        Your name and contact details are kept separately from your answers, linked only by a response ID.
       </p>
 
-      <details className="payload">
-        <summary data-testid="payload-toggle">Response payload preview (test mode)</summary>
-        <p className="note">
-          This is exactly what will be saved in this browser. <code>submitted_at</code> is filled in when you
-          submit. Nothing is sent anywhere.
-        </p>
-        <pre data-testid="payload-preview">{JSON.stringify(preview, null, 2)}</pre>
-      </details>
-
-      {saveFailed && (
-        <p className="error" role="alert">
-          Your browser blocked local storage, so this test response could not be saved. Check your browser
-          settings and try again.
-        </p>
+      {config.isTest && (
+        <details className="payload">
+          <summary data-testid="payload-toggle">Response payload preview (test mode)</summary>
+          <p className="note">
+            This is exactly what will be {config.transport === 'sheets' ? 'sent to the TEST tabs' : 'saved in this browser'}.{' '}
+            <code>submitted_at</code> is filled in when you submit.
+          </p>
+          <pre data-testid="payload-preview">{JSON.stringify(preview, null, 2)}</pre>
+        </details>
       )}
 
+      <div className="status-area" aria-live="polite" data-testid="submit-status" data-status={status.status}>
+        {status.status === 'sending' && <p className="status sending">Sending your answers…</p>}
+        {status.status === 'waiting' && (
+          <p className="status retrying">
+            We couldn’t reach the server just yet. Your answers are saved on this device and we’re trying again
+            automatically. Please keep this page open.
+          </p>
+        )}
+        {status.status === 'failed' && (
+          <p className="error" role="alert">
+            We still couldn’t send your answers. They’re saved on this device, so nothing is lost. Check your
+            connection and try again.
+          </p>
+        )}
+        {status.status === 'rejected' && (
+          <p className="error" role="alert">
+            We couldn’t accept this response. Please check your answers and try again. If it keeps happening, let
+            the researcher know.
+          </p>
+        )}
+      </div>
+
       <div className="nav">
-        <button type="button" className="btn btn-secondary" onClick={onBack} data-testid="back">
+        <button type="button" className="btn btn-secondary" onClick={onBack} disabled={locked} data-testid="back">
           Back
         </button>
-        <button type="button" className="btn btn-primary" onClick={onSubmit} data-testid="submit">
-          Submit (test mode)
-        </button>
+        {status.status === 'failed' ? (
+          <button type="button" className="btn btn-primary" onClick={onRetry} data-testid="retry">
+            Try again
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={onSubmit}
+            disabled={status.status === 'sending' || status.status === 'waiting'}
+            aria-busy={status.status === 'sending'}
+            data-testid="submit"
+          >
+            {status.status === 'sending' || status.status === 'waiting'
+              ? 'Sending…'
+              : config.isLive
+                ? 'Submit'
+                : `Submit (test mode)`}
+          </button>
+        )}
       </div>
     </main>
   );

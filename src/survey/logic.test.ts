@@ -289,7 +289,7 @@ describe('respondent name', () => {
 });
 
 describe('response payload', () => {
-  const meta = { responseId: 'id-1', respondentName: '  Teju Sharma  ', startedAt: '2026-01-01T00:00:00.000Z', submittedAt: null };
+  const meta = { mode: 'test' as const, responseId: 'id-1', respondentName: '  Teju Sharma  ', startedAt: '2026-01-01T00:00:00.000Z', submittedAt: null };
 
   it('contains every field key, with null for hidden or blank fields', () => {
     const p = buildPayload({ q1_frequency: 'About once a week', q11_one_change: '   ' }, meta);
@@ -298,6 +298,7 @@ describe('response payload', () => {
     expect(p.answers.q11_one_change).toBeNull();
     expect(p.answers.q3_self_agreed).toBeNull();
     expect(p.mode).toBe('test');
+    expect(buildPayload({}, { ...meta, mode: 'live' }).mode).toBe('live');
   });
 
   it('stores the trimmed name in Respondent_Name, separate from interview details', () => {

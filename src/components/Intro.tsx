@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { INTRO, SECTIONS, questionsInSection } from '../survey/spec';
 import { greeting, isValidName } from '../survey/respondent';
 import StoredResponses from './StoredResponses';
+import { config } from '../config';
 
 interface Props {
   hasProgress: boolean;
@@ -9,9 +10,12 @@ interface Props {
   onNameChange: (name: string) => void;
   onStart: () => void;
   onStartOver: () => void;
+  /** Live mode: an unfinished survey exists on this device; ask before showing anything of it. */
+  resumeGate: boolean;
+  onResume: () => void;
 }
 
-export default function Intro({ hasProgress, name, onNameChange, onStart, onStartOver }: Props) {
+export default function Intro({ hasProgress, name, onNameChange, onStart, onStartOver, resumeGate, onResume }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState(false);
   // The greeting appears once the name has been entered (on leaving the field),
@@ -33,6 +37,25 @@ export default function Intro({ hasProgress, name, onNameChange, onStart, onStar
     }
     onStart();
   };
+
+  if (resumeGate) {
+    // Deliberately shows nothing from the saved draft (no name, no answers): the device may be shared.
+    return (
+      <main className="card intro" data-testid="resume-gate">
+        <h1>{INTRO.title}</h1>
+        <p>An unfinished survey was found on this device.</p>
+        <p className="note">If it isn’t yours, please start a new one.</p>
+        <div className="actions-stack">
+          <button type="button" className="btn btn-primary" onClick={onResume} data-testid="resume-continue">
+            Continue my survey
+          </button>
+          <button type="button" className="btn btn-secondary" onClick={onStartOver} data-testid="resume-new">
+            Start a new survey
+          </button>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <>
@@ -87,7 +110,9 @@ export default function Intro({ hasProgress, name, onNameChange, onStart, onStar
               id="respondent-name"
               type="text"
               maxLength={100}
-              autoComplete="given-name"
+              autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
               placeholder="Enter your name"
               value={name}
               onChange={(e) => handleChange(e.target.value)}
@@ -119,7 +144,7 @@ export default function Intro({ hasProgress, name, onNameChange, onStart, onStar
           </div>
         </form>
       </main>
-      <StoredResponses />
+      {config.isTest && <StoredResponses />}
     </>
   );
 }
